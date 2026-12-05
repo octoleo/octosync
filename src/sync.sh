@@ -15,7 +15,8 @@ START_BUILD=$(date +"%s")
 # use UTC+00:00 time also called zulu
 START_DATE=$(TZ=":ZULU" date +"%m/%d/%Y @ %R (UTC)")
 # BOT name
-BOT_NAME="Octosync v1.0"
+PROGRAM_VERSION="1.0.0"
+BOT_NAME="Octosync v$PROGRAM_VERSION"
 
 # main function ˘Ô≈ôﺣ
 function main() {
@@ -63,9 +64,6 @@ function checkConfValues() {
 
   # make sure SOURCE_REPO is set
   [[ ! "${SOURCE_REPO}" == *"/"* ]] && _echo "SOURCE_REPO:${SOURCE_REPO} is not a repo path!" && ERROR=1
-  [[ ! $(wget -S --spider "https://github.com/${SOURCE_REPO}" 2>&1 | grep 'HTTP/1.1 200 OK') ]] &&
-    _echo "SOURCE_REPO:https://github.com/${SOURCE_REPO} is not set correctly, or the github user does not have access!" &&
-    ERROR=1
 
   # make sure SOURCE_REPO_BRANCH is set
   [ ${#SOURCE_REPO_BRANCH} -le 1 ] && _echo "SOURCE_REPO_BRANCH:${SOURCE_REPO_BRANCH} is not set correctly!" && ERROR=1
@@ -75,9 +73,6 @@ function checkConfValues() {
 
   # make sure TARGET_REPO is set
   [[ ! "${TARGET_REPO}" == *"/"* ]] && _echo "TARGET_REPO:${TARGET_REPO} is not a repo path!" && ERROR=1
-  [[ ! $(wget -S --spider "https://github.com/${TARGET_REPO}" 2>&1 | grep 'HTTP/1.1 200 OK') ]] &&
-    _echo "TARGET_REPO:https://github.com/${TARGET_REPO} is not set correctly, or the github user does not have access!" &&
-    ERROR=1
 
   # make sure TARGET_REPO_BRANCH is set
   [ ${#TARGET_REPO_BRANCH} -le 1 ] && _echo "TARGET_REPO_BRANCH:${TARGET_REPO_BRANCH} is not set correctly!" && ERROR=1
@@ -91,9 +86,6 @@ function checkConfValues() {
   # make sure TARGET_REPO_FORK is set correctly if set
   if [ ${#TARGET_REPO_FORK} -ge 1 ]; then
     [[ ! "${TARGET_REPO_FORK}" == *"/"* ]] && _echo "TARGET_REPO_FORK:${TARGET_REPO_FORK} is not a repo path!" && ERROR=1
-    [[ ! $(wget -S --spider "https://github.com/${TARGET_REPO_FORK}" 2>&1 | grep 'HTTP/1.1 200 OK') ]] &&
-      _echo "TARGET_REPO_FORK:https://github.com/${TARGET_REPO_FORK} is not set correctly, or the github user does not have access!" &&
-      ERROR=1
   fi
 
   # if error found exit
@@ -118,7 +110,7 @@ function cloneRepos() {
   # we must have merge set if we directly work with target repo
   elif (("$TARGET_REPO_ACTION" == 1)); then
     # we need access on this one, so we use git@github.com:
-    cloneRepo "${TARGET_REPO}" "git@github.com:${TARGET_REPO_BRANCH}.git" "${ROOT_TARGET_FOLDER}"
+    cloneRepo "git@github.com:${TARGET_REPO}.git" "${TARGET_REPO_BRANCH}" "${ROOT_TARGET_FOLDER}"
   else
     _echo "You use a forked target (target.repo.fork=org/forked_repo) or set the (target.repo.merge=1) to merge directly into target."
     exit 20
@@ -394,7 +386,7 @@ function mergeChanges() {
       return 0
     else
       _echo "Failed to commit changed"
-      retunr 1
+      exit 1
     fi
   fi
 }
@@ -407,7 +399,7 @@ function makeMergeToTarget() {
     return 0
   fi
   # push the changes
-  git push
+  git push || return 1
   # check if this is a fork (since then we are not done)
   if [[ "${TARGET_REPO_FORK}" == *"/"* ]]; then
     # in a fork we must create a pull request against the target repo, and then merge it.
@@ -426,7 +418,7 @@ function makePullRequestAgainstTarget() {
   # check if this is a fork (should always be)
   if [[ "${TARGET_REPO_FORK}" == *"/"* ]]; then
     # we need to push the changes up
-    git push
+    git push || return 1
     # creat the pull request
     createPullRequest && return 0
   fi
